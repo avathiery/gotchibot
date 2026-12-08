@@ -1,0 +1,14 @@
+{
+  "name": "gotchibot",
+  "description": "GotchiBot: a pixel pet for Claude Code that shows what Claude is doing",
+  "owner": {
+    "name": "Ava Thiery",
+    "url": "https://www.avathiery.com/"
+  },
+  "plugins": [
+    {
+      "name": "gotchibot",
+      "source": "./"
+    }
+  ]
+}

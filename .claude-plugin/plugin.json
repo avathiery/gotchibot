@@ -1,0 +1,10 @@
+{
+  "name": "gotchibot",
+  "version": "0.1.0",
+  "description": "A pixel pet (dino, cat or raccoon) that shows what Claude is doing: thinking, building, digging, crying, eating context, and jumping when it needs you",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "Ava Thiery",
+    "url": "https://www.avathiery.com/"
+  }
+}

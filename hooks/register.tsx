@@ -1,0 +1,348 @@
+import { atom, read, update } from 'claude-code'
+import type {
+  BoxProps,
+  ElementConstructor,
+  EngineInterface,
+  Register,
+  TextProps,
+  Timer,
+} from 'claude-code'
+
+import type { Mood, Pet, Stats } from '../types'
+import { CELLS, FACE, PETS, SVG } from './art'
+
+const PANE = 'gotchibot'
+
+const pet = atom({ plugin: 'gotchibot', key: 'pet' } as const, 'dino' as Pet)
+const mood = atom({ plugin: 'gotchibot', key: 'mood' } as const, 'idle' as Mood)
+const detail = atom({ plugin: 'gotchibot', key: 'detail' } as const, '')
+const stats = atom(
+  { plugin: 'gotchibot', key: 'stats' } as const,
+  { turns: 0, meals: 0, tears: 0 } as Stats,
+  { shape: 'stats-2' }, // stats-1 also counted pats
+)
+
+const LABEL: Record<Mood, string> = {
+  idle: 'Idle',
+  thinking: 'Thinking',
+  reading: 'Reading',
+  building: 'Building',
+  digging: 'Digging',
+  crying: 'Something broke',
+  needs: 'Needs you',
+  eating: 'Eating context',
+  happy: 'Done',
+  sleeping: 'Sleeping',
+}
+
+const SUBTITLE: Record<Mood, string> = {
+  idle: 'Waiting for you',
+  thinking: 'Working out the next step',
+  reading: 'Looking through files',
+  building: 'Editing code',
+  digging: 'Running commands',
+  crying: 'A step failed. Claude is on it',
+  needs: 'Claude is waiting for your answer',
+  eating: 'Compacting the conversation',
+  happy: 'Turn finished',
+  sleeping: 'Nothing has happened for a while',
+}
+
+// The spinner row's word while a turn runs: "Cat is digging"
+const SPIN: Partial<Record<Mood, string>> = {
+  thinking: 'thinking',
+  reading: 'reading',
+  building: 'building',
+  digging: 'digging',
+  crying: 'sobbing',
+  eating: 'munching',
+}
+
+const nameOf = (p: Pet) => PETS.find(one => one.id === p)?.name ?? 'Dino'
+
+function petFrom(text: string): Pet | undefined {
+  const word = text.trim().toLowerCase()
+  return PETS.find(one => one.id === word || one.name.toLowerCase() === word)?.id
+}
+
+const SLEEP_AFTER_MS = 5 * 60 * 1000
+const HAPPY_FOR_MS = 8 * 1000
+
+function moodForTool(tool: string): Mood {
+  if (/^(Read|Glob|Grep|LS|WebFetch|WebSearch|NotebookRead)$/.test(tool)) return 'reading'
+  if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(tool)) return 'building'
+  if (/^(Bash|PowerShell|BashOutput)$/.test(tool)) return 'digging'
+  if (tool.startsWith('mcp__')) return 'reading'
+  return 'thinking'
+}
+
+function describeTool(tool: string, input: Record<string, unknown>): string {
+  const path = input.file_path ?? input.path ?? input.notebook_path
+  if (typeof path === 'string') return `${tool} ${path.split(/[\\/]/).pop()}`
+  const command = input.command
+  if (typeof command === 'string') return `${tool}: ${command.slice(0, 48)}`
+  const pattern = input.pattern ?? input.query ?? input.url
+  if (typeof pattern === 'string') return `${tool}: ${pattern.slice(0, 48)}`
+  return tool
+}
+
+type Els = { Box: ElementConstructor<BoxProps>; Text: ElementConstructor<TextProps> }
+
+// Half-block pixel art: each text cell is two pixels stacked, top in the glyph, bottom behind it.
+function pixelRows({ Box, Text }: Els, grid: (string | null)[][]) {
+  const rows: (string | null)[][][] = []
+  for (let i = 0; i < grid.length; i += 2) {
+    const top = grid[i] ?? []
+    const bottom = grid[i + 1] ?? []
+    rows.push(top.map((a, j) => [a, bottom[j] ?? null]))
+  }
+
+  return rows.map(row => {
+    const runs: { top: string | null; bottom: string | null; n: number }[] = []
+    for (const cell of row) {
+      const top = cell[0] ?? null
+      const bottom = cell[1] ?? null
+      const last = runs[runs.length - 1]
+      if (last && last.top === top && last.bottom === bottom) last.n += 1
+      else runs.push({ top, bottom, n: 1 })
+    }
+
+    return (
+      <Box flexDirection="row">
+        {runs.map(({ top, bottom, n }) => {
+          if (!top && !bottom) return <Text>{' '.repeat(n)}</Text>
+          if (top === bottom) return <Text color={top!}>{'█'.repeat(n)}</Text>
+          if (!bottom) return <Text color={top!}>{'▀'.repeat(n)}</Text>
+          if (!top) return <Text color={bottom}>{'▄'.repeat(n)}</Text>
+          return (
+            <Text color={top} backgroundColor={bottom}>
+              {'▀'.repeat(n)}
+            </Text>
+          )
+        })}
+      </Box>
+    )
+  })
+}
+
+// One painted box per pixel, a whole character cell each. The desktop app's font does not
+// stack half blocks cleanly, but boxes are laid out on the exact cell grid.
+function boxRows({ Box }: Els, grid: (string | null)[][]) {
+  return grid.map(row => {
+    const runs: { color: string | null; n: number }[] = []
+    for (const cell of row) {
+      const last = runs[runs.length - 1]
+      if (last && last.color === cell) last.n += 1
+      else runs.push({ color: cell, n: 1 })
+    }
+
+    return (
+      <Box flexDirection="row" height={1}>
+        {runs.map(({ color, n }) =>
+          color ? <Box width={n} height={1} backgroundColor={color} /> : <Box width={n} height={1} />,
+        )}
+      </Box>
+    )
+  })
+}
+
+let sleepTimer: Timer | undefined
+let settleTimer: Timer | undefined
+
+async function setMood($: EngineInterface, next: Mood, what = '') {
+  sleepTimer?.cancel()
+  settleTimer?.cancel()
+  await update($, mood, () => next)
+  await update($, detail, () => what)
+
+  if (next === 'happy') {
+    settleTimer = $.clock.after(HAPPY_FOR_MS, () => void setMood($, 'idle'))
+  }
+  if (next === 'idle' || next === 'happy' || next === 'crying') {
+    sleepTimer = $.clock.after(SLEEP_AFTER_MS, () => void setMood($, 'sleeping'))
+  }
+}
+
+async function choosePet($: EngineInterface, next: Pet) {
+  await update($, pet, () => next)
+  await $.store.set('pet', next)
+}
+
+async function count($: EngineInterface, key: keyof Stats) {
+  await update($, stats, s => ({ ...s, [key]: s[key] + 1 }))
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({
+      name: 'gotchi',
+      description: 'Show the GotchiBot pet in a side pane, or switch pet: /gotchi cat',
+      argumentHint: '[dino|cat|raccoon]',
+    })
+    const saved = petFrom(String((await $.store.get('pet')) ?? ''))
+    if (saved) await update($, pet, () => saved)
+    if (e.surface === 'desktop') {
+      void $.ui.open({ id: PANE, title: 'GotchiBot' })
+    }
+    await setMood($, 'idle')
+
+    return next(e)
+  })
+
+  on('command.run', { command: 'gotchi' }, async ($, e) => {
+    const asked = e.args.trim()
+    const chosen = asked ? petFrom(asked) : undefined
+    if (asked && !chosen) {
+      return { text: `No pet called "${asked}". Pick one of: ${PETS.map(p => p.id).join(', ')}.` }
+    }
+    if (chosen) await choosePet($, chosen)
+    await $.ui.open({ id: PANE, title: 'GotchiBot' })
+    const name = nameOf(await read($, pet))
+
+    return { text: chosen ? `${name} moved in.` : `${name} is in the side pane.` }
+  })
+
+  // ---------------------------------------------------------------- what Claude is doing
+  on('prompt.submit', async ($, e, next) => {
+    await setMood($, 'thinking')
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  on('tool.call', async ($, e, next) => {
+    if (e.agentId) return next(e) // subagents keep their own pace; the pet follows the main loop
+
+    await setMood($, moodForTool(e.tool), describeTool(e.tool, e as unknown as Record<string, unknown>))
+    const ran = await next(e)
+    const failed = ran.deny === undefined && 'isError' in ran && ran.isError === true
+
+    if (failed) {
+      await count($, 'tears')
+      await setMood($, 'crying', `${e.tool} failed`)
+    } else {
+      await setMood($, 'thinking')
+    }
+
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // An ask means the person will be asked to allow the call (permission hooks of other
+  // plugins may answer classic.PermissionRequest before this mod hears it, so listen here)
+  on('tool.check', async ($, e, next) => {
+    const verdict = await next(e)
+    if (verdict.decision === 'ask' && !e.agentId) {
+      await setMood($, 'needs', `Asking to run ${e.tool}`)
+    }
+
+    return verdict
+  }).catch(($, e, next) => next(e))
+
+  on('session.compact', async ($, e, next) => {
+    await count($, 'meals')
+    await setMood($, 'eating')
+    const done = await next(e)
+    await setMood($, 'thinking')
+
+    return done
+  }).catch(($, e, next) => next(e))
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId) return next(e)
+
+    if (e.reason === 'answer') {
+      await count($, 'turns')
+      await setMood($, 'happy')
+    } else if (e.reason === 'aborted') {
+      await setMood($, 'idle')
+    } else {
+      await count($, 'tears')
+      await setMood($, 'crying', 'The turn ended with an error')
+    }
+
+    return next(e)
+  })
+
+  // ---------------------------------------------------------------- drawing
+  on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
+    const verb = SPIN[await read($, mood)]
+    const word = verb && `${nameOf(await read($, pet))} is ${verb}`
+
+    return word ? next({ ...e, props: { ...e.props, word } }) : next(e)
+  })
+
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
+    const who = await read($, pet)
+    const now = await read($, mood)
+    // a still face that changes with the mood: half blocks in a terminal, boxes on desktop
+    const isTerminal = e.surface === 'terminal'
+    const face = isTerminal ? FACE[who][now] : CELLS[who][now]
+    // it floats over the transcript, so it needs room
+    if (e.props.floatColumns < (face[0]?.length ?? 0) + 2) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+
+    return (
+      <Box width={0}>
+        <Box position="absolute" anchor="above" right={1} flexDirection="column">
+          {isTerminal ? pixelRows({ Box, Text }, face) : boxRows({ Box, Text }, face)}
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const els = $.ui.resolve(e)
+    const { Box, Text, Button } = els
+    const now = await read($, mood)
+    const who = await read($, pet)
+    const name = nameOf(who)
+    const what = await read($, detail)
+    const s = await read($, stats)
+
+    const art =
+      e.surface !== 'terminal' && 'Svg' in els ? (
+        <els.Svg
+          source={SVG[who][now]}
+          alt={`${name}, ${LABEL[now].toLowerCase()}`}
+          width={200}
+          isInteractive
+        />
+      ) : (
+        <Box flexDirection="column">{pixelRows({ Box, Text }, FACE[who][now])}</Box>
+      )
+
+    return (
+      <Box flexDirection="column" alignItems="center" gap={1} paddingY={1}>
+        {art}
+        <Box flexDirection="column" alignItems="center">
+          <Text bold size="heading">
+            {LABEL[now]}
+          </Text>
+          <Text dimColor>{what || SUBTITLE[now]}</Text>
+        </Box>
+        <Box flexDirection="column" width={28}>
+          <Box justifyContent="space-between">
+            <Text dimColor>Turns finished</Text>
+            <Text>{String(s.turns)}</Text>
+          </Box>
+          <Box justifyContent="space-between">
+            <Text dimColor>Context cookies eaten</Text>
+            <Text>{String(s.meals)}</Text>
+          </Box>
+          <Box justifyContent="space-between">
+            <Text dimColor>Times it cried</Text>
+            <Text>{String(s.tears)}</Text>
+          </Box>
+        </Box>
+        <Box flexDirection="row" gap={1}>
+          {PETS.map(one => (
+            <Button
+              key={`pet-${one.id}`}
+              label={one.id === who ? `● ${one.name}` : one.name}
+              onPress={() => choosePet($, one.id)}
+            />
+          ))}
+        </Box>
+      </Box>
+    )
+  })
+}
