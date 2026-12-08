@@ -26,22 +26,25 @@ To get a newer version later: `claude plugin update gotchibot`.
 
 Switch pet with `/gotchi cat`, `/gotchi raccoon` or `/gotchi dino`, or with the buttons in the pane. The choice is remembered across sessions.
 
-| Claude is... | Your pet is |
-| --- | --- |
-| working out a reply | thinking, head tilting |
-| reading files or searching | reading, nodding |
-| editing files | building, hammering |
-| running commands | digging |
-| hitting a failed step | crying |
-| waiting on you (a permission prompt, a question, a plan to approve) | jumping and waving |
-| compacting the conversation | eating a context cookie |
-| finished | happy dance |
-| left alone for 5 minutes | sleeping |
+| Claude is... | Your pet is | Its face beside the prompt |
+| --- | --- | --- |
+| idle | idle | eyes open |
+| working out a reply | thinking, head tilting | looking aside |
+| reading files or searching | reading, nodding | looking down |
+| editing files | building, hammering | a firm mouth |
+| running commands | digging | looking down, a sweat drop |
+| hitting a failed step | crying | tears |
+| waiting on you (a permission prompt, a question, a plan to approve) | jumping and waving | mouth open |
+| compacting the conversation | eating a context cookie | a cookie in its mouth |
+| finished | happy dance | eyes shut, blushing |
+| left alone for 5 minutes | sleeping | eyes shut |
 
 Where it shows:
 
 - **Side pane** (`/gotchi`, opens by itself in the desktop app): the animated pet, what it is doing, and session stats. Switch pets from there too.
-- **Beside the prompt**: a small pixel face that follows the same mood.
+- **Beside the prompt**: a small pixel face with its own look for each mood, the same in the terminal and the desktop app.
+
+![The faces beside the prompt: Dino, Cat and Raccoon in each mood](docs/faces.png)
 - **Spinner row**: "Dino is digging…" instead of the usual word.
 
 ## Auto mode and other permission modes
@@ -50,6 +53,6 @@ The pet only says "Needs you" while Claude Code is really waiting on you. In aut
 
 ## Made by
 
-[Ava Thiery](https://www.avathiery.com/). The pets are drawn and animated in Rive; `hooks/art.ts` is generated from those Rive scenes, so edit the art there rather than by hand.
+[Ava Thiery](https://www.avathiery.com/). The pets in the side pane are drawn and animated in Rive, and the faces beside the prompt are drawn by hand, a pixel per character cell. `hooks/art.ts` and `hooks/art-<pet>.ts` are generated from both, so edit the art there rather than in these files.
 
 MIT licensed, see [LICENSE](LICENSE).
