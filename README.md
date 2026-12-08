@@ -33,7 +33,7 @@ Switch pet with `/gotchi cat`, `/gotchi raccoon` or `/gotchi dino`, or with the 
 | editing files | building, hammering |
 | running commands | digging |
 | hitting a failed step | crying |
-| asking your permission | jumping and waving |
+| waiting on you (a permission prompt, a question, a plan to approve) | jumping and waving |
 | compacting the conversation | eating a context cookie |
 | finished | happy dance |
 | left alone for 5 minutes | sleeping |
@@ -43,6 +43,10 @@ Where it shows:
 - **Side pane** (`/gotchi`, opens by itself in the desktop app): the animated pet, what it is doing, and session stats. Switch pets from there too.
 - **Beside the prompt**: a small pixel face that follows the same mood.
 - **Spinner row**: "Dino is digging…" instead of the usual word.
+
+## Auto mode and other permission modes
+
+The pet only says "Needs you" while Claude Code is really waiting on you. In auto mode, a call the classifier approves runs without asking you, so the pet keeps doing what it was doing; if auto mode passes a call to you, the pet asks. In the default mode it asks whenever a permission prompt is up, and in bypass mode, where nothing is asked, it never does.
 
 ## Made by
 
