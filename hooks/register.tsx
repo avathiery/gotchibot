@@ -4,6 +4,7 @@ import type {
   ElementConstructor,
   EngineInterface,
   Register,
+  SessionState,
   TextProps,
   Timer,
 } from 'claude-code'
@@ -151,6 +152,28 @@ function boxRows({ Box }: Els, grid: (string | null)[][]) {
 let sleepTimer: Timer | undefined
 let settleTimer: Timer | undefined
 
+// The tool the last ask was about, and while the session waits on the person, what the pet
+// was doing before, to go back to once they answer
+let asking = ''
+let waiting: { mood: Mood; detail: string } | undefined
+
+function waitingLine(on: SessionState['waitingFor']) {
+  switch (on) {
+    case 'permission prompt':
+      return asking ? `Asking to run ${asking}` : 'Asking for your permission'
+    case 'input needed':
+      return 'Claude has a question for you'
+    case 'goal proposal':
+      return 'Claude proposes a goal'
+    case 'sandbox request':
+      return 'Asking to go past the sandbox'
+    case 'worker request':
+      return 'A worker is asking for you'
+    default:
+      return 'Claude is waiting for your answer'
+  }
+}
+
 async function setMood($: EngineInterface, next: Mood, what = '') {
   sleepTimer?.cancel()
   settleTimer?.cancel()
@@ -228,15 +251,31 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => next(e))
 
-  // An ask means the person will be asked to allow the call (permission hooks of other
-  // plugins may answer classic.PermissionRequest before this mod hears it, so listen here)
+  // An ask only puts the call to the mode's decider: a person in the default mode, but in
+  // auto mode the classifier, which usually allows it with nobody asked. So an ask just notes
+  // the tool, and the pet asks for you only while the session really waits on you.
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
-    if (verdict.decision === 'ask' && !e.agentId) {
-      await setMood($, 'needs', `Asking to run ${e.tool}`)
-    }
+    if (verdict.decision === 'ask' && e.tool_use_id) asking = e.tool
 
     return verdict
+  }).catch(($, e, next) => next(e))
+
+  on('session.state', async ($, e, next) => {
+    if (e.status === 'waiting') {
+      if (!waiting) waiting = { mood: await read($, mood), detail: await read($, detail) }
+      await setMood($, 'needs', waitingLine(e.waitingFor))
+    } else if (waiting) {
+      // answered: back to what the pet was doing, unless something has moved it on since
+      const was = waiting
+      waiting = undefined
+      asking = ''
+      if ((await read($, mood)) === 'needs') {
+        await setMood($, e.status === 'busy' ? was.mood : 'idle', e.status === 'busy' ? was.detail : '')
+      }
+    }
+
+    return next(e)
   }).catch(($, e, next) => next(e))
 
   on('session.compact', async ($, e, next) => {
