@@ -298,14 +298,11 @@ export const register: Register = on => {
     const what = await read($, detail)
     const s = await read($, stats)
 
+    // Drawn as an image, which runs the SVG's CSS animation. Not isInteractive: that draws
+    // it in a frame, which loads each new mood's SVG as a new page and flashes white meanwhile.
     const art =
       e.surface !== 'terminal' && 'Svg' in els ? (
-        <els.Svg
-          source={SVG[who][now]}
-          alt={`${name}, ${LABEL[now].toLowerCase()}`}
-          width={200}
-          isInteractive
-        />
+        <els.Svg source={SVG[who][now]} alt={`${name}, ${LABEL[now].toLowerCase()}`} width={200} />
       ) : (
         <Box flexDirection="column">{pixelRows({ Box, Text }, FACE[who][now])}</Box>
       )
