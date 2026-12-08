@@ -35,9 +35,10 @@ test('the pane starts idle, with the SVG pet on desktop and pixels on the termin
 
   const desktop = await $.ui.mount(pane('desktop'))
   expect((await desktop.find({ type: 'Text', text: /^Idle$/ }))?.text).toBe('Idle')
-  expect(JSON.stringify(await desktop.drawn())).toContain('"Svg"')
-  // an image, not a frame: a frame flashes white each time the mood changes
-  expect(JSON.stringify(await desktop.drawn())).not.toContain('isInteractive')
+  // a frame per mood, all mounted, only the current one shown: changing mood reloads nothing
+  const drawn = JSON.stringify(await desktop.drawn())
+  expect(drawn.match(/"Svg"/g)?.length).toBe(10)
+  expect(drawn.match(/"display":"none"/g)?.length).toBe(9)
   await desktop.unmount()
 
   const terminal = await $.ui.mount(pane('terminal'))

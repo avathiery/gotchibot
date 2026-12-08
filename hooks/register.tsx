@@ -35,6 +35,8 @@ const LABEL: Record<Mood, string> = {
   sleeping: 'Sleeping',
 }
 
+const MOODS = Object.keys(LABEL) as Mood[]
+
 const SUBTITLE: Record<Mood, string> = {
   idle: 'Waiting for you',
   thinking: 'Working out the next step',
@@ -298,11 +300,19 @@ export const register: Register = on => {
     const what = await read($, detail)
     const s = await read($, stats)
 
-    // Drawn as an image, which runs the SVG's CSS animation. Not isInteractive: that draws
-    // it in a frame, which loads each new mood's SVG as a new page and flashes white meanwhile.
+    // Each mood in a frame of its own (isInteractive), all mounted, the current one shown.
+    // A frame moves the animated parts smoothly, where an image redraws them on whole pixels
+    // each frame; and one frame whose SVG changed would load it as a new page, white meanwhile.
+    // A hidden frame keeps its page, so changing mood only shows another, already drawn.
     const art =
       e.surface !== 'terminal' && 'Svg' in els ? (
-        <els.Svg source={SVG[who][now]} alt={`${name}, ${LABEL[now].toLowerCase()}`} width={200} />
+        <Box>
+          {MOODS.map(m => (
+            <Box key={m} display={m === now ? 'flex' : 'none'}>
+              <els.Svg source={SVG[who][m]} alt={`${name}, ${LABEL[m].toLowerCase()}`} width={200} isInteractive />
+            </Box>
+          ))}
+        </Box>
       ) : (
         <Box flexDirection="column">{pixelRows({ Box, Text }, FACE[who][now])}</Box>
       )
