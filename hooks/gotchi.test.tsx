@@ -151,31 +151,46 @@ test('beside the prompt: a still pixel face on every surface, which changes with
 })
 
 test('the pet asks for the person only while a prompt really waits on them', async ($, on) => {
-  engine(on, false)
-  on('tool.check', () => ({ decision: 'ask' }))
-  on('session.state', (_, e) => ({ status: e.status }))
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const seen: (string | undefined)[][] = []
   const mood = async () => {
     const ui = await $.ui.mount(pane('desktop'))
-    const label = (await ui.find({ type: 'Text', text: /^(Idle|Needs you)$/ }))?.text
-    const line = (await ui.find({ type: 'Text', text: /Asking|Waiting|question/ }))?.text
+    const label = (await ui.find({ type: 'Text', text: /^(Idle|Thinking|Digging|Needs you)$/ }))?.text
+    const line = (await ui.find({ type: 'Text', text: /Asking|Waiting|question|npm/ }))?.text
     await ui.unmount()
     return [label, line]
   }
+  on('command.register', () => ({ value: { command: 'gotchi' } }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.state', (_, e) => ({ status: e.status }))
+  // the engine running Bash: the first call is held for a permission prompt, the second
+  // (auto mode's classifier allowing it) is not
+  let prompt = true
+  on('tool.call', async () => {
+    if (prompt) {
+      prompt = false
+      await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
+      seen.push(await mood())
+      await $.session.state({ status: 'busy' })
+      seen.push(await mood())
+    } else {
+      seen.push(await mood())
+    }
+    return { result: {} }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  // an ask alone is auto mode's classifier deciding: nobody is asked, the pet stays put
-  await $.tool.check({ tool: 'Bash', input: { command: 'git push' }, tool_use_id: 't1' })
-  expect((await mood())[0]).toBe('Idle')
+  await $.tool.call({ tool: 'Bash', command: 'npm run build' })
+  expect(seen[0]).toEqual(['Needs you', 'Asking to run Bash']) // a prompt on screen: it asks
+  expect(seen[1]).toEqual(['Digging', 'Bash: npm run build']) // answered: back to digging
 
-  // a prompt on screen: now it asks, naming the tool
-  await $.session.state({ status: 'waiting', waitingFor: 'permission prompt' })
-  expect(await mood()).toEqual(['Needs you', 'Asking to run Bash'])
-
-  // answered: back to what it was doing
-  await $.session.state({ status: 'busy' })
-  expect(await mood()).toEqual(['Idle', 'Waiting for you'])
+  await $.tool.call({ tool: 'Bash', command: 'npm test' })
+  expect(seen[2]?.[0]).toBe('Digging') // nobody asked: it just digs
 
   // a question from Claude asks for them too
   await $.session.state({ status: 'waiting', waitingFor: 'input needed' })
   expect(await mood()).toEqual(['Needs you', 'Claude has a question for you'])
 })
+

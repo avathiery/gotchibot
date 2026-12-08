@@ -152,13 +152,13 @@ function boxRows({ Box }: Els, grid: (string | null)[][]) {
 let sleepTimer: Timer | undefined
 let settleTimer: Timer | undefined
 
-// The tool the last ask was about, and while the session waits on the person, what the pet
-// was doing before, to go back to once they answer
+// The tool Claude last reached for (a permission prompt is about it), and while the session
+// waits on the person, what the pet was doing before, to go back to once they answer
 let asking = ''
 let waiting: { mood: Mood; detail: string } | undefined
 
-function waitingLine(on: SessionState['waitingFor']) {
-  switch (on) {
+function waitingLine(what: SessionState['waitingFor']) {
+  switch (what) {
     case 'permission prompt':
       return asking ? `Asking to run ${asking}` : 'Asking for your permission'
     case 'input needed':
@@ -235,6 +235,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
+    asking = e.tool // fires before the permission check, so a prompt that follows is about it
     if (e.agentId) return next(e) // subagents keep their own pace; the pet follows the main loop
 
     await setMood($, moodForTool(e.tool), describeTool(e.tool, e as unknown as Record<string, unknown>))
@@ -251,16 +252,8 @@ export const register: Register = on => {
     return ran
   }).catch(($, e, next) => next(e))
 
-  // An ask only puts the call to the mode's decider: a person in the default mode, but in
-  // auto mode the classifier, which usually allows it with nobody asked. So an ask just notes
-  // the tool, and the pet asks for you only while the session really waits on you.
-  on('tool.check', async ($, e, next) => {
-    const verdict = await next(e)
-    if (verdict.decision === 'ask' && e.tool_use_id) asking = e.tool
-
-    return verdict
-  }).catch(($, e, next) => next(e))
-
+  // The pet asks for you only while the session really waits on you. The permission check
+  // itself is left alone: in auto mode its ask goes to the classifier, and nobody is asked.
   on('session.state', async ($, e, next) => {
     if (e.status === 'waiting') {
       if (!waiting) waiting = { mood: await read($, mood), detail: await read($, detail) }
