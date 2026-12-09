@@ -44,7 +44,7 @@ Where it shows:
 - **Side pane** (`/gotchi`, opens by itself in the desktop app): the animated pet, what it is doing, and session stats. Switch pets from there too.
 - **Beside the prompt**: a small pixel face with its own look for each mood, the same in the terminal and the desktop app.
 
-![The faces beside the prompt: Dino, Cat and Raccoon in each mood](docs/faces.png)
+![The faces beside the prompt: Dino, Cat, Raccoon, Fox and Gator in each mood](docs/faces.png)
 - **Spinner row**: "Dino is digging…" instead of the usual word.
 
 ## Auto mode and other permission modes
