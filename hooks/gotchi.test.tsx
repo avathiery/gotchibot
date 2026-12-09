@@ -21,6 +21,7 @@ const pane = (surface: 'desktop' | 'terminal') =>
 const gotchi = (args: string) => ({ command: 'gotchi', args }) as unknown as CommandRunInput
 
 function engine(on: On, isError: boolean) {
+  on('session.id', () => ({ value: 'session-3' })) // an id whose pet, with none before it, is the dino
   on('command.register', () => ({ value: { command: 'gotchi' } }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
@@ -198,6 +199,7 @@ test('the pet asks for the person only while a prompt really waits on them', asy
   on('store.set', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.id', () => ({ value: 'session-3' }))
   on('session.state', (_, e) => ({ status: e.status }))
   // the engine running Bash: the first call is held for a permission prompt, the second
   // (auto mode's classifier allowing it) is not
@@ -228,3 +230,24 @@ test('the pet asks for the person only while a prompt really waits on them', asy
   expect(await mood()).toEqual(['Needs you', 'Claude has a question for you'])
 })
 
+test('a new session brings another pet than the last one, a resumed session keeps its own', async ($, on) => {
+  const store: Record<string, unknown> = { pet: 'dino', petSession: 'an-older-session' }
+  on('command.register', () => ({ value: { command: 'gotchi' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.id', () => ({ value: 'session-3' }))
+  on('store.get', (_, e) => ({ value: store[e.key] }))
+  on('store.set', (_, e) => {
+    store[e.key] = e.value
+    return { value: undefined }
+  })
+
+  // session-3 with the dino last: the cat moves in, and the store says whose it is
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(store).toEqual({ pet: 'cat', petSession: 'session-3' })
+
+  // session-3 again, resumed after /gotchi fox: the fox stays
+  store.pet = 'fox'
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(store.pet).toBe('fox')
+})

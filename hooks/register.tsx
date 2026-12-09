@@ -188,6 +188,16 @@ async function setMood($: EngineInterface, next: Mood, what = '') {
   }
 }
 
+// A new session brings a pet picked from its id, never the one the last session ended with;
+// the same session, resumed, keeps its pet
+function petForSession(id: string, last: Pet | undefined): Pet {
+  let h = 0
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const others = PETS.map(one => one.id).filter(one => one !== last)
+  return others[h % others.length] ?? 'dino'
+}
+
+// The store keeps the pet shown last, so the next session can pick another
 async function choosePet($: EngineInterface, next: Pet) {
   await update($, pet, () => next)
   await $.store.set('pet', next)
@@ -201,11 +211,14 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'gotchi',
-      description: 'Show the GotchiBot pet in a side pane, or switch pet: /gotchi cat',
+      description: 'Show the GotchiBot pet in a side pane, or switch pet for this session: /gotchi cat',
       argumentHint: '[dino|cat|raccoon|fox|gator]',
     })
-    const saved = petFrom(String((await $.store.get('pet')) ?? ''))
-    if (saved) await update($, pet, () => saved)
+    const id = await $.session.id()
+    const last = petFrom(String((await $.store.get('pet')) ?? ''))
+    const resumed = last && (await $.store.get('petSession')) === id
+    await choosePet($, resumed ? last : petForSession(id, last))
+    await $.store.set('petSession', id)
     if (e.surface === 'desktop') {
       void $.ui.open({ id: PANE, title: 'GotchiBot' })
     }

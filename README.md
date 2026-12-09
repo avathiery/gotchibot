@@ -24,7 +24,7 @@ To get a newer version later: `claude plugin update gotchibot`.
 
 ## What it does
 
-Switch pet with `/gotchi cat`, `/gotchi raccoon`, `/gotchi fox`, `/gotchi gator` or `/gotchi dino`, or with the buttons in the pane. The choice is remembered across sessions.
+Switch pet with `/gotchi cat`, `/gotchi raccoon`, `/gotchi fox`, `/gotchi gator` or `/gotchi dino`, or with the buttons in the pane. Each new session brings a different pet at random; a switch lasts for that session.
 
 | Claude is... | Your pet is | Its face beside the prompt |
 | --- | --- | --- |
