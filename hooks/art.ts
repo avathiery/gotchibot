@@ -19,6 +19,7 @@ type Art = {
   FACE: Record<Mood, string[]>
   CELLS: Record<Mood, string[]>
   SVG: Record<Mood, string[]>
+  ANIM: Record<Mood, { breath: [number, number]; frames: { cells: string[]; dy: number; ms: number }[] }>
 }
 const ART: Record<Pet, Art> = { dino, cat, raccoon, fox, gator }
 
@@ -43,3 +44,11 @@ export const FACE = perMood((a, m) => grid(a.FACE[m], a.PALETTE))
 /** The same face for the desktop app: one colour per character cell, painted as boxes,
  *  because its font does not stack half blocks cleanly. */
 export const CELLS = perMood((a, m) => grid(a.CELLS[m], a.PALETTE))
+
+/** The animated face beside the prompt in the desktop app: per mood a loop of frames, each
+ *  a CELLS grid moved dy rows down for ms, and a slow bob over it, breath: [rows, period ms]. */
+export type Anim = { breath: [number, number]; frames: { cells: (string | null)[][]; dy: number; ms: number }[] }
+export const ANIM = perMood((a, m): Anim => ({
+  breath: a.ANIM[m].breath,
+  frames: a.ANIM[m].frames.map(f => ({ ...f, cells: grid(f.cells, a.PALETTE) })),
+}))

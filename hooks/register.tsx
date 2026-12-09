@@ -10,13 +10,15 @@ import type {
 } from 'claude-code'
 
 import type { Mood, Pet, Stats } from '../types'
-import { CELLS, FACE, PETS, SVG } from './art'
+import { ANIM, CELLS, FACE, PETS, SVG } from './art'
+
 
 const PANE = 'gotchibot'
 
 const pet = atom({ plugin: 'gotchibot', key: 'pet' } as const, 'dino' as Pet)
 const mood = atom({ plugin: 'gotchibot', key: 'mood' } as const, 'idle' as Mood)
 const detail = atom({ plugin: 'gotchibot', key: 'detail' } as const, '')
+const spin = atom({ plugin: 'gotchibot', key: 'spin' } as const, '')
 const stats = atom(
   { plugin: 'gotchibot', key: 'stats' } as const,
   { turns: 0, meals: 0, tears: 0 } as Stats,
@@ -51,14 +53,28 @@ const SUBTITLE: Record<Mood, string> = {
   sleeping: 'Nothing has happened for a while',
 }
 
-// The spinner row's word while a turn runs: "Cat is digging"
-const SPIN: Partial<Record<Mood, string>> = {
-  thinking: 'thinking',
-  reading: 'reading',
-  building: 'building',
-  digging: 'digging',
-  crying: 'sobbing',
-  eating: 'munching',
+// The spinner row while a turn runs, "Cat is batting at bugs": a line picked at random from
+// the mood's pool and the pet's own when the mood starts, kept until the mood changes
+const SPIN: Partial<Record<Mood, string[]>> = {
+  thinking: ['mulling it over', 'doing big brain things', 'plotting the next move', 'scratching its head'],
+  reading: ['nose deep in the files', 'skimming the scrolls', 'speed-reading'],
+  building: ['hammering code', 'tightening bolts', 'stacking bricks'],
+  digging: ['digging for answers', 'poking the terminal'],
+  crying: ['having a little cry (and fixing it)'],
+  eating: ['munching a context cookie'],
+}
+
+const SPIN_OWN: Record<Pet, Partial<Record<Mood, string[]>>> = {
+  dino: { reading: ['stomping through the files'], digging: ['stomping on bugs'] },
+  cat: { digging: ['batting at bugs'], thinking: ['knocking ideas off the table'] },
+  raccoon: { reading: ['rummaging through the files'], digging: ['raiding the terminal'] },
+  fox: { digging: ['sniffing out the bug'], reading: ['sniffing through the files'] },
+  gator: { digging: ['snapping at bugs'], building: ['chomping through the code'] },
+}
+
+function spinFor(who: Pet, m: Mood): string {
+  const lines = [...(SPIN[m] ?? []), ...(SPIN_OWN[who][m] ?? [])]
+  return lines[Math.floor(Math.random() * lines.length)] ?? ''
 }
 
 const nameOf = (p: Pet) => PETS.find(one => one.id === p)?.name ?? 'Dino'
@@ -177,6 +193,10 @@ function waitingLine(what: SessionState['waitingFor']) {
 async function setMood($: EngineInterface, next: Mood, what = '') {
   sleepTimer?.cancel()
   settleTimer?.cancel()
+  if (next !== (await read($, mood)) || !(await read($, spin))) {
+    const who = await read($, pet)
+    await update($, spin, () => spinFor(who, next))
+  }
   await update($, mood, () => next)
   await update($, detail, () => what)
 
@@ -200,6 +220,8 @@ function petForSession(id: string, last: Pet | undefined): Pet {
 // The store keeps the pet shown last, so the next session can pick another
 async function choosePet($: EngineInterface, next: Pet) {
   await update($, pet, () => next)
+  const now = await read($, mood)
+  await update($, spin, () => spinFor(next, now)) // a line of its own, not the last pet's
   await $.store.set('pet', next)
 }
 
@@ -311,8 +333,8 @@ export const register: Register = on => {
 
   // ---------------------------------------------------------------- drawing
   on('ui.render', { component: 'Spinner' }, async ($, e, next) => {
-    const verb = SPIN[await read($, mood)]
-    const word = verb && `${nameOf(await read($, pet))} is ${verb}`
+    const line = SPIN[await read($, mood)] && (await read($, spin))
+    const word = line && `${nameOf(await read($, pet))} is ${line}`
 
     return word ? next({ ...e, props: { ...e.props, word } }) : next(e)
   })
@@ -320,12 +342,28 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const who = await read($, pet)
     const now = await read($, mood)
-    // a still face that changes with the mood: half blocks in a terminal, boxes on desktop
     const isTerminal = e.surface === 'terminal'
     const face = isTerminal ? FACE[who][now] : CELLS[who][now]
     // it floats over the transcript, so it needs room
     if (e.props.floatColumns < (face[0]?.length ?? 0) + 2) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
+    const els = $.ui.resolve(e)
+    const { Box, Text } = els
+
+    // desktop: a short loop per mood, played by the surface (prompt-face.tsx), in place;
+    // a terminal: the still face in half blocks
+    if (!isTerminal && 'Client' in els) {
+      const { frames, breath } = ANIM[who][now]
+      // the face and a row for its hops and dips
+      const width = face[0]?.length ?? 0
+      const height = face.length + 1
+      return (
+        <Box width={0}>
+          <Box position="absolute" anchor="above" right={1}>
+            <els.Client key="face" module="./prompt-face.tsx" props={{ frames, breath }} width={width} height={height} />
+          </Box>
+        </Box>
+      )
+    }
 
     return (
       <Box width={0}>
@@ -334,6 +372,16 @@ export const register: Register = on => {
         </Box>
       </Box>
     )
+  })
+
+  // the face beside the prompt reports what went wrong, rather than vanishing without a word
+  on('ui.message', async ($, e, next) => {
+    const error = (e.data as { faceError?: unknown } | null)?.faceError
+    if (typeof error === 'string') {
+      $.ui.toast(`GotchiBot face: ${error.slice(0, 200)}`)
+      return {}
+    }
+    return next(e)
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

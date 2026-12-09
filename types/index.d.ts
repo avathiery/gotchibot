@@ -16,6 +16,6 @@ export type Stats = { turns: number; meals: number; tears: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    gotchibot: { pet: Pet; mood: Mood; detail: string; stats: Shaped<Stats> }
+    gotchibot: { pet: Pet; mood: Mood; detail: string; spin: string; stats: Shaped<Stats> }
   }
 }

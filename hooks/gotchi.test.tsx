@@ -1,6 +1,7 @@
 import type { CommandRunInput, On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
+
 const pane = (surface: 'desktop' | 'terminal') =>
   ({
     plugin: 'gotchibot',
@@ -17,11 +18,22 @@ const pane = (surface: 'desktop' | 'terminal') =>
     },
   }) as const
 
+// The spinner's thinking lines, shared and each pet's own
+const THINKING = ['mulling it over', 'doing big brain things', 'plotting the next move', 'scratching its head']
+const thinks = (name: string, own: string[] = []) => new RegExp(`^${name} is (${[...THINKING, ...own].join('|')})$`)
+
 // A typed /gotchi run: the engine stamps origin and presentation itself
 const gotchi = (args: string) => ({ command: 'gotchi', args }) as unknown as CommandRunInput
 
+// what the mod said in toasts: the face beside the prompt reports its errors there
+const toasts: string[] = []
+
 function engine(on: On, isError: boolean) {
   on('session.id', () => ({ value: 'session-3' })) // an id whose pet, with none before it, is the dino
+  on('ui.toast', (_, e) => {
+    toasts.push(JSON.stringify(e))
+    return { value: undefined }
+  })
   on('command.register', () => ({ value: { command: 'gotchi' } }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
@@ -76,7 +88,7 @@ test('a finished command goes back to thinking, and the spinner names the dino',
     surface: 'desktop',
     props: { word: 'Sauteing', message: null, suffix: '…', mode: 'tool-use' },
   })
-  expect((await spinner.find({ type: 'Text' }))?.text).toBe('Dino is thinking')
+  expect((await spinner.find({ type: 'Text' }))?.text).toMatch(thinks('Dino'))
   await spinner.unmount()
 })
 
@@ -105,7 +117,7 @@ test('/gotchi cat switches the pet everywhere', async ($, on) => {
     surface: 'desktop',
     props: { word: 'Sauteing', message: null, suffix: '…', mode: 'tool-use' },
   })
-  expect((await spinner.find({ type: 'Text' }))?.text).toBe('Cat is thinking')
+  expect((await spinner.find({ type: 'Text' }))?.text).toMatch(thinks('Cat', ['knocking ideas off the table']))
   await spinner.unmount()
 
   const wrong = await $.command.run(gotchi('hamster'))
@@ -141,7 +153,7 @@ test('/gotchi fox and /gotchi gator show them in the pane and in the spinner', a
       surface: 'desktop',
       props: { word: 'Sauteing', message: null, suffix: '…', mode: 'tool-use' },
     })
-    expect((await spinner.find({ type: 'Text' }))?.text).toBe(`${name} is thinking`)
+    expect((await spinner.find({ type: 'Text' }))?.text).toMatch(thinks(name))
     await spinner.unmount()
   }
 })
@@ -160,29 +172,37 @@ const beside = (surface: 'desktop' | 'terminal') =>
     },
   }) as const
 
-test('beside the prompt: a still pixel face on every surface, which changes with the mood', async ($, on) => {
+test('beside the prompt: an animated face on desktop, a still one in a terminal, each changing with the mood', async ($, on) => {
   engine(on, true)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  const drawn: string[] = []
-  for (const surface of ['desktop', 'terminal'] as const) {
-    const ui = await $.ui.mount(beside(surface))
-    const look = JSON.stringify(await ui.drawn())
-    // half blocks in a terminal; painted boxes on desktop, where the font does not stack them
-    if (surface === 'terminal') expect(look).toMatch(/▀|▄|█/)
-    else expect(look).not.toMatch(/▀|▄|█/)
-    if (surface === 'desktop') expect(look).toContain('backgroundColor')
-    const before = JSON.stringify(await ui.drawn())
-    await ui.advance(5000)
-    expect(JSON.stringify(await ui.drawn())).toBe(before) // nothing moves on its own
-    drawn.push(before)
-    await ui.unmount()
-  }
+  // a terminal: half blocks, still
+  const terminal = await $.ui.mount(beside('terminal'))
+  const still = JSON.stringify(await terminal.drawn())
+  expect(still).toMatch(/▀|▄|█/)
+  await terminal.advance(5000)
+  expect(JSON.stringify(await terminal.drawn())).toBe(still) // nothing moves on its own
+  await terminal.unmount()
+
+  // desktop: a Client plays the mood's loop in painted boxes, where the font does not stack
+  // half blocks; it blinks after 2.6 s of idling and opens its eyes again
+  const desktop = await $.ui.mount(beside('desktop'))
+  expect(JSON.stringify(await desktop.drawn())).toContain('prompt-face.tsx')
+  const open = JSON.stringify(await desktop.drawn({ in: 'face' }))
+  expect(toasts).toEqual([])
+  expect(open).toContain('backgroundColor')
+  expect(open).not.toMatch(/▀|▄|█/)
+  await desktop.advance(2650)
+  const blink = JSON.stringify(await desktop.drawn({ in: 'face' }))
+  expect(blink).not.toBe(open)
+  await desktop.advance(200)
+  expect(JSON.stringify(await desktop.drawn({ in: 'face' }))).toBe(open)
 
   await $.tool.call({ tool: 'Bash', command: 'npm run build' }) // fails: the pet cries
-  const crying = await $.ui.mount(beside('desktop'))
-  expect(JSON.stringify(await crying.drawn())).not.toBe(drawn[0])
-  await crying.unmount()
+  await desktop.advance(0)
+  const crying = JSON.stringify(await desktop.drawn({ in: 'face' }))
+  expect(crying).not.toBe(open)
+  await desktop.unmount()
 })
 
 test('the pet asks for the person only while a prompt really waits on them', async ($, on) => {
@@ -250,4 +270,42 @@ test('a new session brings another pet than the last one, a resumed session keep
   store.pet = 'fox'
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   expect(store.pet).toBe('fox')
+})
+
+test('the spinner picks a line when the mood starts and keeps it, with lines of each pet in the mix', async ($, on) => {
+  const word = async () => {
+    const ui = await $.ui.mount({
+      plugin: 'gotchibot',
+      component: 'Spinner',
+      surface: 'desktop',
+      props: { word: 'Sauteing', message: null, suffix: '…', mode: 'tool-use' },
+    })
+    const text = (await ui.find({ type: 'Text' }))?.text
+    await ui.unmount()
+    return text
+  }
+  // the spinner while each command runs, read twice: a redraw keeps the line
+  const during: (string | undefined)[][] = []
+  on('command.register', () => ({ value: { command: 'gotchi' } }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.id', () => ({ value: 'session-3' }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('tool.call', async () => {
+    during.push([await word(), await word()])
+    return { result: {} }
+  })
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>{(e.props as { word?: string }).word ?? 'engine'}</Text>
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run(gotchi('fox'))
+
+  for (let i = 0; i < 40; i++) await $.tool.call({ tool: 'Bash', command: 'ls' })
+  const lines = new Set(during.map(([a, b]) => (expect(b).toBe(a), a)))
+  for (const line of lines) expect(line).toMatch(/^Fox is (digging for answers|poking the terminal|sniffing out the bug)$/)
+  // 40 picks from three lines: the fox's own turns up
+  expect(lines.has('Fox is sniffing out the bug')).toBe(true)
 })

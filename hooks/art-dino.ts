@@ -271,6 +271,68 @@ export const CELLS: Record<Mood, string[]> = {
   ],
 }
 
+/** The animated face beside the prompt in the desktop app: a loop of frames per mood,
+ *  each a CELLS grid, rows to move down and how long it shows (ms), with a slow bob
+ *  over it, breath: [rows, period ms]. */
+export const ANIM: Record<Mood, { breath: [number, number]; frames: { cells: string[]; dy: number; ms: number }[] }> = {
+  idle: { breath: [0.15, 3200], frames: [
+    { dy: 0, ms: 2600, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 140, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 1900, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 140, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+  ] },
+  thinking: { breath: [0.1, 2800], frames: [
+    { dy: 0, ms: 1100, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.adddaddddadddha.', 'addgdddddddgddhha', '.addddddaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.15, ms: 1100, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaddddaddddha.', 'addgdddddddgddhha', '.addddddaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 900, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.adddaddddadddha.', 'addgdddddddgddhha', '.addddddaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 140, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddddaddddhha.', '..aaddddddddaa...'] },
+  ] },
+  reading: { breath: [0, 0], frames: [
+    { dy: 0, ms: 520, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.3, ms: 380, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 520, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.3, ms: 380, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 140, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+  ] },
+  building: { breath: [0, 0], frames: [
+    { dy: 0, ms: 260, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.35, ms: 120, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 260, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.35, ms: 120, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 600, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+  ] },
+  digging: { breath: [0, 0], frames: [
+    { dy: 0, ms: 360, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddcdhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.4, ms: 300, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.adddddddddcddha.', 'addgaadddaagddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 360, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddcdhha.', '.addddddddddddha.', 'addgaadddaagddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.4, ms: 300, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.adddddddddcddha.', 'addgaadddaagddhha', '.addddaaaddddhha.', '..aaddddddddaa...'] },
+  ] },
+  crying: { breath: [0.1, 1400], frames: [
+    { dy: 0, ms: 420, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgccdddccgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 420, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addccaaaccddhha.', '..aaddddddddaa...'] },
+  ] },
+  needs: { breath: [0, 0], frames: [
+    { dy: 0, ms: 280, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: -0.45, ms: 280, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 280, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: -0.45, ms: 280, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 900, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addaadddaadddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 140, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+  ] },
+  eating: { breath: [0, 0], frames: [
+    { dy: 0, ms: 320, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddafeddddhha.', '..aaddddddddaa...'] },
+    { dy: 0.15, ms: 320, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddaaeddddhha.', '..aaddddddddaa...'] },
+  ] },
+  happy: { breath: [0, 0], frames: [
+    { dy: 0, ms: 240, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'adggdddddddggdhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+    { dy: -0.45, ms: 240, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'adggdddddddggdhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+  ] },
+  sleeping: { breath: [0.25, 4200], frames: [
+    { dy: 0, ms: 2100, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.adddddadddddhha.', '..aaddddddddaa...'] },
+    { dy: 0, ms: 2100, cells: ['........ahhha....', '....adddddhhhha..', '.adddddddddddhha.', '.addbbdddbbdddha.', 'addgdddddddgddhha', '.addddafaddddhha.', '..aaddddddddaa...'] },
+  ] },
+}
+
 /** The side pane's animated pet: an SVG element or style rule per line. */
 export const SVG: Record<Mood, string[]> = {
   idle: [

@@ -1,6 +1,6 @@
 {
   "name": "gotchibot",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "A pixel pet (dino, cat, raccoon, fox or gator) that shows what Claude is doing: thinking, building, digging, crying, eating context, and jumping when it needs you",
   "types": "./types/index.d.ts",
   "author": {
