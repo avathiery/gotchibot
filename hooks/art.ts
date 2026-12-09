@@ -2,12 +2,16 @@
 import type { Mood, Pet } from '../types'
 import * as cat from './art-cat'
 import * as dino from './art-dino'
+import * as fox from './art-fox'
+import * as gator from './art-gator'
 import * as raccoon from './art-raccoon'
 
 export const PETS: { id: Pet; name: string }[] = [
   { id: 'dino', name: 'Dino' },
   { id: 'cat', name: 'Cat' },
   { id: 'raccoon', name: 'Raccoon' },
+  { id: 'fox', name: 'Fox' },
+  { id: 'gator', name: 'Gator' },
 ]
 
 type Art = {
@@ -16,7 +20,7 @@ type Art = {
   CELLS: Record<Mood, string[]>
   SVG: Record<Mood, string[]>
 }
-const ART: Record<Pet, Art> = { dino, cat, raccoon }
+const ART: Record<Pet, Art> = { dino, cat, raccoon, fox, gator }
 
 function perMood<T>(pick: (art: Art, mood: Mood) => T): Record<Pet, Record<Mood, T>> {
   const all = {} as Record<Pet, Record<Mood, T>>

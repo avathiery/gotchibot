@@ -111,6 +111,40 @@ test('/gotchi cat switches the pet everywhere', async ($, on) => {
   expect(JSON.stringify(wrong)).toContain('No pet called')
 })
 
+test('/gotchi fox and /gotchi gator show them in the pane and in the spinner', async ($, on) => {
+  engine(on, false)
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    const props = e.props as { word?: string }
+
+    return <Text>{props.word ?? 'engine'}</Text>
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls' })
+
+  for (const [id, name] of [
+    ['fox', 'Fox'],
+    ['gator', 'Gator'],
+  ] as const) {
+    const answer = await $.command.run(gotchi(id))
+    expect(JSON.stringify(answer)).toContain(`${name} moved in.`)
+
+    const ui = await $.ui.mount(pane('desktop'))
+    expect(await ui.find({ type: 'Button', text: new RegExp(`● ${name}`) })).toBeTruthy()
+    expect(JSON.stringify(await ui.drawn()).match(/"Svg"/g)?.length).toBe(10)
+    await ui.unmount()
+
+    const spinner = await $.ui.mount({
+      plugin: 'gotchibot',
+      component: 'Spinner',
+      surface: 'desktop',
+      props: { word: 'Sauteing', message: null, suffix: '…', mode: 'tool-use' },
+    })
+    expect((await spinner.find({ type: 'Text' }))?.text).toBe(`${name} is thinking`)
+    await spinner.unmount()
+  }
+})
+
 const beside = (surface: 'desktop' | 'terminal') =>
   ({
     plugin: 'gotchibot',

@@ -1,6 +1,6 @@
 # GotchiBot for Claude Code
 
-A pixel pet (dino, cat or raccoon) that lives in Claude Code and shows what Claude is doing.
+A pixel pet (dino, cat, raccoon, fox or gator) that lives in Claude Code and shows what Claude is doing.
 
 ## Install
 
@@ -24,7 +24,7 @@ To get a newer version later: `claude plugin update gotchibot`.
 
 ## What it does
 
-Switch pet with `/gotchi cat`, `/gotchi raccoon` or `/gotchi dino`, or with the buttons in the pane. The choice is remembered across sessions.
+Switch pet with `/gotchi cat`, `/gotchi raccoon`, `/gotchi fox`, `/gotchi gator` or `/gotchi dino`, or with the buttons in the pane. The choice is remembered across sessions.
 
 | Claude is... | Your pet is | Its face beside the prompt |
 | --- | --- | --- |

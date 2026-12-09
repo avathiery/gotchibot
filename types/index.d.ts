@@ -10,7 +10,7 @@ export type Mood =
   | 'happy'
   | 'sleeping'
 
-export type Pet = 'dino' | 'cat' | 'raccoon'
+export type Pet = 'dino' | 'cat' | 'raccoon' | 'fox' | 'gator'
 
 export type Stats = { turns: number; meals: number; tears: number }
 

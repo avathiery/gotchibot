@@ -202,7 +202,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'gotchi',
       description: 'Show the GotchiBot pet in a side pane, or switch pet: /gotchi cat',
-      argumentHint: '[dino|cat|raccoon]',
+      argumentHint: '[dino|cat|raccoon|fox|gator]',
     })
     const saved = petFrom(String((await $.store.get('pet')) ?? ''))
     if (saved) await update($, pet, () => saved)
